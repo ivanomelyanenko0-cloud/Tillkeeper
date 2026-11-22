@@ -20,6 +20,9 @@
  * - 'tlkp_guard_pre_run'       veto a run with a WP_Error (limits).
  * - 'tlkp_guard_before_run' / 'tlkp_guard_after_run'  observe a run.
  * - 'tlkp_guard_applied_meta'  add fields to the 'applied' response.
+ * - 'tlkp_approval_queued'     a new request started waiting (approval-queue.php).
+ * - 'tlkp_describe_input'      summary of a queued request (admin-page.php).
+ * - 'tlkp_notify_recipients'   who is emailed about waiting requests (notify.php).
  *
  * @package Tillkeeper
  */
@@ -87,6 +90,9 @@ function tlkp_guard_ability_args( $args, $name ) {
 	if ( isset( $args['output_schema'] ) && is_array( $args['output_schema'] ) ) {
 		$args['output_schema'] = tlkp_inject_guard_output_property( $args['output_schema'] );
 	}
+	if ( isset( $args['input_schema'] ) && is_array( $args['input_schema'] ) ) {
+		$args['input_schema'] = tlkp_inject_reason_property( $args['input_schema'] );
+	}
 
 	/**
 	 * Filters a guarded ability's registration args after wrapping.
@@ -115,6 +121,75 @@ function tlkp_inject_guard_output_property( array $schema ) {
 		);
 	}
 	return $schema;
+}
+
+/**
+ * Declares the optional `tillkeeper_reason` input on a guarded ability, in
+ * every object branch of the schema: the Abilities API rejects undeclared
+ * input properties.
+ *
+ * @param array $schema Input schema.
+ * @return array
+ */
+function tlkp_inject_reason_property( array $schema ) {
+	foreach ( array( 'oneOf', 'anyOf', 'allOf' ) as $combinator ) {
+		if ( isset( $schema[ $combinator ] ) && is_array( $schema[ $combinator ] ) ) {
+			foreach ( $schema[ $combinator ] as $i => $branch ) {
+				if ( is_array( $branch ) ) {
+					$schema[ $combinator ][ $i ] = tlkp_inject_reason_property( $branch );
+				}
+			}
+		}
+	}
+	if ( isset( $schema['properties'] ) && is_array( $schema['properties'] ) ) {
+		$schema['properties']['tillkeeper_reason'] = array(
+			'type'        => 'string',
+			'maxLength'   => TLKP_REASON_MAX_LENGTH,
+			'description' => __( 'Optional: one or two sentences on why you are doing this. If the action has to wait for a person, they see it next to the request when they decide.', 'tillkeeper' ),
+		);
+	}
+	return $schema;
+}
+
+/**
+ * @param mixed $reason Raw reason from the agent.
+ * @return string Plain text, at most TLKP_REASON_MAX_LENGTH characters.
+ */
+function tlkp_clean_reason( $reason ) {
+	$reason = is_string( $reason ) ? trim( sanitize_textarea_field( $reason ) ) : '';
+	return function_exists( 'mb_substr' ) ? mb_substr( $reason, 0, TLKP_REASON_MAX_LENGTH ) : substr( $reason, 0, TLKP_REASON_MAX_LENGTH );
+}
+
+/**
+ * Reports a Tillkeeper event to the shared CognitoLab journal, which a
+ * plugin that shows what changed on the site (Sitekeel, StoreWhy) bundles.
+ * A no-op when no such plugin is installed.
+ *
+ * Changes that ran (directly or once approved) already reach the journal as
+ * `agent_write`: the journal reads them from the activity log. These events
+ * cover what the log alone doesn't show as a change: a request starting to
+ * wait, a rejection, and an approved request that failed to run.
+ *
+ * Event data holds ability names and IDs only, never the agent's free-text
+ * reason or customer data.
+ *
+ * @param string $event       requested, rejected or approval_failed (sent as agent_<event>).
+ * @param string $ability     Ability name.
+ * @param string $object_type Object type.
+ * @param int    $object_id   Object ID.
+ * @param array  $data        Extra scalar details.
+ */
+function tlkp_journal_event( $event, $ability, $object_type, $object_id, array $data = array() ) {
+	do_action(
+		'cognitolab_journal_event', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- shared hook of the CognitoLab journal, used by several plugins.
+		'tillkeeper',
+		'agent_' . $event,
+		array(
+			'object_type' => $object_type,
+			'object_id'   => absint( $object_id ),
+			'data'        => array_merge( array( 'ability' => (string) $ability ), $data ),
+		)
+	);
 }
 
 /**
@@ -170,8 +245,9 @@ function tlkp_guarded_execute( $ability, array $config, $input ) {
 	$context = array(
 		'via'           => 'agent',
 		'confirm_token' => isset( $input['confirm_token'] ) ? (string) $input['confirm_token'] : '',
+		'reason'        => tlkp_clean_reason( isset( $input['tillkeeper_reason'] ) ? $input['tillkeeper_reason'] : '' ),
 	);
-	unset( $input['confirm_token'] );
+	unset( $input['confirm_token'], $input['tillkeeper_reason'] );
 
 	/**
 	 * Filters what happens to a guarded call.
@@ -195,7 +271,7 @@ function tlkp_guarded_execute( $ability, array $config, $input ) {
 	}
 
 	if ( is_array( $decision ) && isset( $decision['action'] ) && 'queue' === $decision['action'] ) {
-		$entry = tlkp_approval_queue_add( $ability, $input, $decision, $config );
+		$entry = tlkp_approval_queue_add( $ability, $input, $decision, $config, $context['reason'] );
 
 		return array(
 			'tillkeeper' => array(
@@ -223,6 +299,11 @@ function tlkp_guarded_execute( $ability, array $config, $input ) {
  */
 function tlkp_guard_run( $ability, array $config, array $input, array $context ) {
 	$original = tlkp_original_callback( $ability );
+	if ( ! is_callable( $original ) && function_exists( 'wp_get_ability' ) ) {
+		// Abilities register on first use of the registry; outside an agent call (an approval, WP-CLI) that may not have happened yet.
+		wp_get_ability( $ability );
+		$original = tlkp_original_callback( $ability );
+	}
 	if ( ! is_callable( $original ) ) {
 		return new WP_Error( 'tlkp_ability_unavailable', __( 'The underlying WooCommerce ability is not registered.', 'tillkeeper' ) );
 	}

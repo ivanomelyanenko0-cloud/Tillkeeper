@@ -61,6 +61,8 @@ function tlkp_handle_admin_forms() {
 			array(
 				'guard_product_delete' => ! empty( $_POST['guard_product_delete'] ),
 				'order_status_mode'    => isset( $_POST['order_status_mode'] ) ? sanitize_key( wp_unslash( $_POST['order_status_mode'] ) ) : '',
+				'notify'               => ! empty( $_POST['notify'] ),
+				'notify_to'            => isset( $_POST['notify_to'] ) ? sanitize_text_field( wp_unslash( $_POST['notify_to'] ) ) : '',
 			)
 		);
 		$notice = 'settings_saved';
@@ -164,7 +166,12 @@ function tlkp_render_admin_page() {
 						<td><code><?php echo esc_html( $entry['ability'] ); ?></code><?php echo esc_html( tlkp_describe_input( $entry ) ); ?></td>
 						<td><?php echo esc_html( tlkp_object_label( $entry['object_type'], $entry['object_id'] ) ); ?></td>
 						<td><?php echo esc_html( tlkp_user_label( $entry['actor'] ) ); ?></td>
-						<td><?php echo esc_html( implode( ' ', $entry['reasons'] ) ); ?></td>
+						<td>
+							<?php echo esc_html( implode( ' ', $entry['reasons'] ) ); ?>
+							<?php if ( ! empty( $entry['agent_reason'] ) ) : ?>
+								<p class="tlkp-agent-reason"><strong><?php esc_html_e( 'The agent says:', 'tillkeeper' ); ?></strong> <?php echo esc_html( $entry['agent_reason'] ); ?></p>
+							<?php endif; ?>
+						</td>
 						<td class="tlkp-decision">
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 								<?php wp_nonce_field( 'tlkp_queue_decision' ); ?>
@@ -215,6 +222,17 @@ function tlkp_render_admin_page() {
 							<label><input type="radio" name="order_status_mode" value="all" <?php checked( $settings['order_status_mode'], 'all' ); ?> /> <?php esc_html_e( 'Approval for every status change', 'tillkeeper' ); ?></label><br />
 							<label><input type="radio" name="order_status_mode" value="off" <?php checked( $settings['order_status_mode'], 'off' ); ?> /> <?php esc_html_e( 'No approval (not recommended)', 'tillkeeper' ); ?></label>
 						</fieldset>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Email', 'tillkeeper' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="notify" value="1" <?php checked( $settings['notify'] ); ?> /> <?php esc_html_e( 'Email me when a request starts waiting for approval', 'tillkeeper' ); ?></label>
+						<p>
+							<label for="tlkp-notify-to"><?php esc_html_e( 'Send to (comma-separated; empty = the site admin email):', 'tillkeeper' ); ?></label><br />
+							<input type="text" id="tlkp-notify-to" class="regular-text" name="notify_to" value="<?php echo esc_attr( $settings['notify_to'] ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>" />
+						</p>
+						<p class="description"><?php esc_html_e( 'At most one email every 15 minutes; requests that arrive in between are listed in the next one.', 'tillkeeper' ); ?></p>
 					</td>
 				</tr>
 			</table>
@@ -311,14 +329,22 @@ function tlkp_outcome_label( $outcome ) {
  */
 function tlkp_describe_input( array $entry ) {
 	$input = isset( $entry['input'] ) && is_array( $entry['input'] ) ? $entry['input'] : array();
+	$text  = '';
 	if ( 'woocommerce/order-update-status' === $entry['ability'] && isset( $input['status'] ) ) {
 		/* translators: %s: order status. */
-		return ' ' . sprintf( __( '→ %s', 'tillkeeper' ), sanitize_key( $input['status'] ) );
+		$text = ' ' . sprintf( __( '→ %s', 'tillkeeper' ), sanitize_key( $input['status'] ) );
+	} elseif ( 'woocommerce/product-delete' === $entry['ability'] ) {
+		$text = ! empty( $input['force'] ) ? ' ' . __( '(permanently)', 'tillkeeper' ) : ' ' . __( '(to trash)', 'tillkeeper' );
 	}
-	if ( 'woocommerce/product-delete' === $entry['ability'] ) {
-		return ! empty( $input['force'] ) ? ' ' . __( '(permanently)', 'tillkeeper' ) : ' ' . __( '(to trash)', 'tillkeeper' );
-	}
-	return '';
+
+	/**
+	 * Filters the short summary of a queued request (queue, email, WP-CLI).
+	 * Plain text, PII-free, starting with a space when not empty.
+	 *
+	 * @param string $text  Summary.
+	 * @param array  $entry Queue entry.
+	 */
+	return (string) apply_filters( 'tlkp_describe_input', $text, $entry );
 }
 
 /**

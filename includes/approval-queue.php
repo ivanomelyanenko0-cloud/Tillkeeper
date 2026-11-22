@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'TLKP_APPROVAL_QUEUE_OPTION', 'tlkp_approval_queue' );
 define( 'TLKP_APPROVAL_QUEUE_LIMIT', 200 );
+define( 'TLKP_REASON_MAX_LENGTH', 500 );
 
 /**
  * @param string $ability Ability name.
@@ -30,13 +31,19 @@ function tlkp_fingerprint_input( $ability, array $input ) {
  * @param array  $input    Input.
  * @param array  $decision Guard decision (reasons, object_id).
  * @param array  $config   Guard config.
+ * @param string $reason   The agent's own explanation, already cleaned.
  * @return array The entry; an identical pending request is reused, not duplicated.
  */
-function tlkp_approval_queue_add( $ability, array $input, array $decision, array $config ) {
+function tlkp_approval_queue_add( $ability, array $input, array $decision, array $config, $reason = '' ) {
 	$fingerprint = tlkp_fingerprint_input( $ability, $input );
 
 	foreach ( tlkp_approval_queue_get_pending() as $existing ) {
 		if ( $existing['fingerprint'] === $fingerprint ) {
+			// A repeat may explain itself where the first call didn't.
+			if ( '' !== $reason && empty( $existing['agent_reason'] ) ) {
+				tlkp_approval_queue_update( $existing['id'], array( 'agent_reason' => $reason ) );
+				$existing['agent_reason'] = $reason;
+			}
 			return $existing;
 		}
 	}
@@ -45,18 +52,19 @@ function tlkp_approval_queue_add( $ability, array $input, array $decision, array
 	$queue = is_array( $queue ) ? $queue : array();
 
 	$entry = array(
-		'id'          => wp_generate_uuid4(),
-		'time'        => time(),
-		'actor'       => get_current_user_id(),
-		'ability'     => (string) $ability,
-		'object_type' => (string) $config['object_type'],
-		'object_id'   => isset( $decision['object_id'] ) ? absint( $decision['object_id'] ) : 0,
-		'input'       => $input,
-		'fingerprint' => $fingerprint,
-		'reasons'     => isset( $decision['reasons'] ) ? array_map( 'strval', (array) $decision['reasons'] ) : array(),
-		'status'      => 'pending',
-		'resolved_by' => 0,
-		'resolved_at' => 0,
+		'id'           => wp_generate_uuid4(),
+		'time'         => time(),
+		'actor'        => get_current_user_id(),
+		'ability'      => (string) $ability,
+		'object_type'  => (string) $config['object_type'],
+		'object_id'    => isset( $decision['object_id'] ) ? absint( $decision['object_id'] ) : 0,
+		'input'        => $input,
+		'fingerprint'  => $fingerprint,
+		'reasons'      => isset( $decision['reasons'] ) ? array_map( 'strval', (array) $decision['reasons'] ) : array(),
+		'agent_reason' => (string) $reason,
+		'status'       => 'pending',
+		'resolved_by'  => 0,
+		'resolved_at'  => 0,
 	);
 
 	$queue[] = $entry;
@@ -65,7 +73,66 @@ function tlkp_approval_queue_add( $ability, array $input, array $decision, array
 	}
 	update_option( TLKP_APPROVAL_QUEUE_OPTION, $queue, false );
 
+	tlkp_journal_event( 'requested', $entry['ability'], $entry['object_type'], $entry['object_id'], array( 'approval_id' => $entry['id'] ) );
+
+	/**
+	 * Fires when a new request starts waiting for approval (not for a
+	 * repeat of one that is already waiting).
+	 *
+	 * @param array $entry Queue entry.
+	 */
+	do_action( 'tlkp_approval_queued', $entry );
+
 	return $entry;
+}
+
+/**
+ * @param string $id     Entry ID.
+ * @param array  $fields Fields to overwrite.
+ */
+function tlkp_approval_queue_update( $id, array $fields ) {
+	$queue = get_option( TLKP_APPROVAL_QUEUE_OPTION, array() );
+	if ( ! is_array( $queue ) ) {
+		return;
+	}
+	foreach ( $queue as $i => $existing ) {
+		if ( isset( $existing['id'] ) && $existing['id'] === $id ) {
+			$queue[ $i ] = array_merge( $existing, $fields );
+			update_option( TLKP_APPROVAL_QUEUE_OPTION, $queue, false );
+			return;
+		}
+	}
+}
+
+/**
+ * Finds a pending or resolved entry by its full ID or a unique prefix of
+ * it (WP-CLI shows the first 8 characters).
+ *
+ * @param string $id_or_prefix ID or prefix (at least 4 characters).
+ * @return array|WP_Error
+ */
+function tlkp_approval_queue_find( $id_or_prefix ) {
+	$id_or_prefix = strtolower( trim( (string) $id_or_prefix ) );
+	$exact        = tlkp_approval_queue_get( $id_or_prefix );
+	if ( $exact ) {
+		return $exact;
+	}
+	if ( strlen( $id_or_prefix ) < 4 ) {
+		return new WP_Error( 'tlkp_approval_not_found', __( 'No request with this ID.', 'tillkeeper' ) );
+	}
+	$matches = array();
+	foreach ( (array) get_option( TLKP_APPROVAL_QUEUE_OPTION, array() ) as $entry ) {
+		if ( isset( $entry['id'] ) && 0 === strpos( $entry['id'], $id_or_prefix ) ) {
+			$matches[] = $entry;
+		}
+	}
+	if ( 1 === count( $matches ) ) {
+		return $matches[0];
+	}
+	return new WP_Error(
+		$matches ? 'tlkp_approval_ambiguous' : 'tlkp_approval_not_found',
+		$matches ? __( 'More than one request starts with this ID. Use more characters.', 'tillkeeper' ) : __( 'No request with this ID.', 'tillkeeper' )
+	);
 }
 
 /**
@@ -164,12 +231,16 @@ function tlkp_approval_queue_approve( $id, $user_id ) {
 		$guarded[ $entry['ability'] ],
 		(array) $entry['input'],
 		array(
-			'via'  => 'approval',
-			'risk' => 'high',
+			'via'         => 'approval',
+			'risk'        => 'high',
+			'approval_id' => $entry['id'],
 		)
 	);
 
 	tlkp_approval_queue_set_resolved( $entry, is_wp_error( $result ) ? 'failed' : 'approved', $user_id );
+	if ( is_wp_error( $result ) ) {
+		tlkp_journal_event( 'approval_failed', $entry['ability'], $entry['object_type'], $entry['object_id'], array( 'approval_id' => $entry['id'] ) );
+	}
 	return $result;
 }
 
@@ -185,6 +256,7 @@ function tlkp_approval_queue_reject( $id, $user_id ) {
 	}
 
 	tlkp_approval_queue_set_resolved( $entry, 'rejected', $user_id );
+	tlkp_journal_event( 'rejected', $entry['ability'], $entry['object_type'], $entry['object_id'], array( 'approval_id' => $entry['id'] ) );
 	tlkp_activity_log_record(
 		array(
 			'ability'     => $entry['ability'],

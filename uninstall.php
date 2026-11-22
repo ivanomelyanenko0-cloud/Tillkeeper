@@ -16,6 +16,8 @@ function tlkp_uninstall_site() {
 	delete_option( 'tlkp_settings' );
 	delete_option( 'tlkp_activity_log' );
 	delete_option( 'tlkp_approval_queue' );
+	delete_option( 'tlkp_notify_state' );
+	wp_clear_scheduled_hook( 'tlkp_send_pending_notice' );
 	delete_option( 'tlkp_audit_log' ); // Left by pre-release builds.
 }
 

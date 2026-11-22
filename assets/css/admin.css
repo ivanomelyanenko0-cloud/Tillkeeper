@@ -36,3 +36,10 @@
 .tlkp-wrap td code {
 	white-space: nowrap;
 }
+
+.tlkp-agent-reason {
+	margin: 6px 0 0;
+	padding: 4px 8px;
+	border-left: 3px solid #2271b1;
+	background: #f0f6fc;
+}

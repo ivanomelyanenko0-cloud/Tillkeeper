@@ -3,7 +3,7 @@ Contributors: lukystile
 Tags: mcp, ai agent, woocommerce, abilities api, security
 Requires at least: 6.9
 Tested up to: 7.1
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -17,10 +17,15 @@ AI agents such as ChatGPT, Claude or your own bots can now work with a WooCommer
 **Tillkeeper** is an AI agent guard for WooCommerce. It sits between the agent and your store:
 
 * **Approval for dangerous actions.** When an agent tries to delete a product or move an order to Completed, Cancelled or Refunded, nothing happens. The request waits on the Tillkeeper page until a store manager clicks Approve or Reject. The agent gets "pending approval" back and has no way to approve it itself - so even a confused or manipulated agent cannot do damage on its own.
+* **You hear about it at once.** When a request starts waiting, the store's administrators get an email with a link to the queue. An agent that sends twenty requests in a minute causes one email, not twenty.
+* **The agent can say why.** Guarded abilities accept an optional `tillkeeper_reason`; whoever decides sees the agent's explanation next to the request, in the email and on the Tillkeeper page.
+* **Decide from the command line too.** `wp tillkeeper queue list`, `wp tillkeeper queue approve <id>` and `wp tillkeeper queue reject <id>`.
 * **A log of everything agents do.** Every call to a WooCommerce ability - reads and changes - is recorded: which ability, which product or order, which user, and what happened. The log stores IDs only, never customer names, emails or addresses.
 * **A clear picture of what agents can do.** The Tillkeeper page lists every store ability available to agents, which ones change data, and which ones are protected.
 * **Your choice of strictness.** Require approval for every order status change, only for final statuses, or not at all; turn product deletion protection on or off.
 * **Works with any agent.** Tillkeeper protects WooCommerce's own standard abilities, so any agent or MCP client that calls them is covered without learning anything new.
+
+When Sitekeel or StoreWhy is installed, requests and rejections also go into their shared change journal, next to the changes agents made, so "who changed this price?" has an answer.
 
 Tillkeeper also adds two read abilities WooCommerce does not have yet: `tillkeeper/list-customers` and `tillkeeper/get-customer`, available only to users who can list site users.
 
@@ -50,7 +55,15 @@ No. Tillkeeper wraps WooCommerce's own `product-delete` and `order-update-status
 
 = Can an agent approve its own request? =
 
-No. Approving happens only on the Tillkeeper page in wp-admin, by a logged-in user who can manage WooCommerce. The agent never receives anything it could use to approve.
+No. Approving happens only on the Tillkeeper page in wp-admin, by a logged-in user who can manage WooCommerce, or with WP-CLI on the server. The agent never receives anything it could use to approve.
+
+= Who gets the email about a waiting request? =
+
+The site admin email, or the addresses you enter under Tillkeeper > Protection. You can turn the emails off there. At most one email goes out every 15 minutes; requests that arrive in between are listed in the next one. Emails go out through WordPress's normal mail, so an SMTP plugin is recommended if your host's mail is unreliable.
+
+= How does an agent explain a request? =
+
+Every guarded ability accepts an optional `tillkeeper_reason` text (up to 500 characters). Agents see it in the ability's input schema. It is shown to the person who decides; it is not stored in the activity log or the change journal.
 
 = Who can see customer data through the customer abilities? =
 
@@ -71,6 +84,13 @@ Tillkeeper guards the abilities WooCommerce registers for deleting products and 
 3. The agent activity log.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: Email to the store's administrators when a request starts waiting for approval, with a link to the queue (at most one every 15 minutes; configurable recipients; can be turned off).
+* New: Agents can explain a request with the optional `tillkeeper_reason` input; the reason is shown in the queue, in the email and in WP-CLI.
+* New: WP-CLI commands `wp tillkeeper queue list|approve|reject` (IDs can be shortened to the first 8 characters).
+* New: Requests, rejections and approvals that failed to run are reported to the shared change journal of Sitekeel and StoreWhy, next to the agent changes they already show.
+* Fix: Approving a request in a request where no ability had been used yet could fail with "The underlying WooCommerce ability is not registered".
 
 = 1.0.0 =
 * First public release.

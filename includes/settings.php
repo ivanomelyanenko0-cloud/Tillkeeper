@@ -16,17 +16,19 @@ define( 'TLKP_SETTINGS_OPTION', 'tlkp_settings' );
  * Safe by default: deleting a product and moving an order to a final state
  * always wait for a person.
  *
- * @return array{guard_product_delete: bool, order_status_mode: string}
+ * @return array{guard_product_delete: bool, order_status_mode: string, notify: bool, notify_to: string}
  */
 function tlkp_default_settings() {
 	return array(
 		'guard_product_delete' => true,
 		'order_status_mode'    => 'final',
+		'notify'               => true,
+		'notify_to'            => '',
 	);
 }
 
 /**
- * @return array{guard_product_delete: bool, order_status_mode: string}
+ * @return array{guard_product_delete: bool, order_status_mode: string, notify: bool, notify_to: string}
  */
 function tlkp_get_settings() {
 	$stored = get_option( TLKP_SETTINGS_OPTION, array() );
@@ -43,6 +45,8 @@ function tlkp_update_settings( array $input ) {
 	$settings = array(
 		'guard_product_delete' => ! empty( $input['guard_product_delete'] ),
 		'order_status_mode'    => isset( $input['order_status_mode'] ) && in_array( $input['order_status_mode'], array( 'all', 'final', 'off' ), true ) ? $input['order_status_mode'] : 'final',
+		'notify'               => ! empty( $input['notify'] ),
+		'notify_to'            => isset( $input['notify_to'] ) ? implode( ', ', array_filter( array_map( 'sanitize_email', preg_split( '/[\s,;]+/', (string) $input['notify_to'], -1, PREG_SPLIT_NO_EMPTY ) ) ) ) : '',
 	);
 	update_option( TLKP_SETTINGS_OPTION, $settings, false );
 
