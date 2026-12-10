@@ -23,6 +23,7 @@
  * - 'tlkp_approval_queued'     a new request started waiting (approval-queue.php).
  * - 'tlkp_describe_input'      summary of a queued request (admin-page.php).
  * - 'tlkp_notify_recipients'   who is emailed about waiting requests (notify.php).
+ * - 'tillkeeper_ability_risks' declare the risk of other plugins' abilities (risk-registry.php).
  *
  * @package Tillkeeper
  */
@@ -45,6 +46,13 @@ function tlkp_guarded_abilities() {
 			'reversible'  => false, // Emails and hooked integrations are not undoable.
 		),
 	);
+
+	foreach ( tlkp_declared_guarded_abilities() as $name => $declaration ) {
+		$abilities[ $name ] = array(
+			'object_type' => $declaration['object_type'],
+			'reversible'  => $declaration['reversible'],
+		);
+	}
 
 	/**
 	 * Filters which abilities go through the guard.
@@ -87,8 +95,10 @@ function tlkp_guard_ability_args( $args, $name ) {
 		return tlkp_guarded_execute( $name, $config, $input );
 	};
 
-	if ( isset( $args['output_schema'] ) && is_array( $args['output_schema'] ) ) {
-		$args['output_schema'] = tlkp_inject_guard_output_property( $args['output_schema'] );
+	if ( isset( $args['output_schema'] ) && is_array( $args['output_schema'] ) && array() !== $args['output_schema'] ) {
+		$args['output_schema'] = tlkp_is_builtin_ability( $name )
+			? tlkp_inject_guard_output_property( $args['output_schema'] )
+			: tlkp_allow_guard_output( $args['output_schema'] );
 	}
 	if ( isset( $args['input_schema'] ) && is_array( $args['input_schema'] ) ) {
 		$args['input_schema'] = tlkp_inject_reason_property( $args['input_schema'] );
@@ -121,6 +131,33 @@ function tlkp_inject_guard_output_property( array $schema ) {
 		);
 	}
 	return $schema;
+}
+
+/**
+ * Another plugin's output schema may require fields or not be an object at
+ * all, which a "pending approval" answer would fail. Accept either the
+ * native result or a guard answer.
+ *
+ * @param array $schema Output schema.
+ * @return array
+ */
+function tlkp_allow_guard_output( array $schema ) {
+	return array(
+		'anyOf' => array(
+			$schema,
+			array(
+				'type'       => 'object',
+				'properties' => array(
+					'tillkeeper' => array(
+						'type'                 => 'object',
+						'description'          => __( 'What Tillkeeper did with this call: pending approval, preview, or applied.', 'tillkeeper' ),
+						'additionalProperties' => true,
+					),
+				),
+				'required'   => array( 'tillkeeper' ),
+			),
+		),
+	);
 }
 
 /**
@@ -193,6 +230,17 @@ function tlkp_journal_event( $event, $ability, $object_type, $object_id, array $
 }
 
 /**
+ * @param string $ability Ability name.
+ * @param array  $input   Input.
+ * @return int The ID of the object the call acts on, 0 when there is none.
+ */
+function tlkp_input_object_id( $ability, array $input ) {
+	$declaration = tlkp_ability_risk( $ability );
+	$key         = $declaration ? $declaration['id_key'] : 'id';
+	return isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ? absint( $input[ $key ] ) : 0;
+}
+
+/**
  * The free policy for a call, before Pro or other plugins adjust it.
  *
  * @param string $ability Ability name.
@@ -201,7 +249,23 @@ function tlkp_journal_event( $event, $ability, $object_type, $object_id, array $
  */
 function tlkp_default_decision( $ability, array $input ) {
 	$settings  = tlkp_get_settings();
-	$object_id = isset( $input['id'] ) ? absint( $input['id'] ) : 0;
+	$object_id = tlkp_input_object_id( $ability, $input );
+
+	$declared = tlkp_declared_guarded_abilities();
+	if ( isset( $declared[ $ability ] ) ) {
+		$registered = function_exists( 'wp_get_ability' ) ? wp_get_ability( $ability ) : null;
+		return array(
+			'action'    => 'queue',
+			'reasons'   => array(
+				sprintf(
+					/* translators: %s: ability label, e.g. "Delete campaign". */
+					__( '"%s" is marked as high risk by the plugin that adds it, so a person has to approve it.', 'tillkeeper' ),
+					$registered ? $registered->get_label() : $ability
+				),
+			),
+			'object_id' => $object_id,
+		);
+	}
 
 	if ( 'woocommerce/product-delete' === $ability && $settings['guard_product_delete'] ) {
 		return array(
@@ -338,7 +402,7 @@ function tlkp_guard_run( $ability, array $config, array $input, array $context )
 				'ability'     => $ability,
 				'kind'        => 'write',
 				'object_type' => $config['object_type'],
-				'object_id'   => isset( $input['id'] ) ? $input['id'] : 0,
+				'object_id'   => tlkp_input_object_id( $ability, $input ),
 				'outcome'     => 'approved',
 			)
 		);
@@ -371,7 +435,7 @@ function tlkp_guard_log_failure( $ability, array $config, array $input, WP_Error
 			'ability'     => $ability,
 			'kind'        => 'write',
 			'object_type' => $config['object_type'],
-			'object_id'   => isset( $input['id'] ) ? $input['id'] : 0,
+			'object_id'   => tlkp_input_object_id( $ability, $input ),
 			'outcome'     => 'error',
 			'note'        => $error->get_error_code(),
 		)

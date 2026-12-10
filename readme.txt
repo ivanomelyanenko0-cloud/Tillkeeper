@@ -2,8 +2,8 @@
 Contributors: lukystile
 Tags: mcp, ai agent, woocommerce, abilities api, security
 Requires at least: 6.9
-Tested up to: 7.1
-Stable tag: 1.1.0
+Tested up to: 7.2
+Stable tag: 1.2.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -21,17 +21,19 @@ AI agents such as ChatGPT, Claude or your own bots can now work with a WooCommer
 * **The agent can say why.** Guarded abilities accept an optional `tillkeeper_reason`; whoever decides sees the agent's explanation next to the request, in the email and on the Tillkeeper page.
 * **Decide from the command line too.** `wp tillkeeper queue list`, `wp tillkeeper queue approve <id>` and `wp tillkeeper queue reject <id>`.
 * **A log of everything agents do.** Every call to a WooCommerce ability - reads and changes - is recorded: which ability, which product or order, which user, and what happened. The log stores IDs only, never customer names, emails or addresses.
+* **See which agent did it.** Give each AI client its own application password ("Claude Desktop", "Support bot"), and the log, the queue and the emails show which one made each call.
+* **Other plugins' abilities too.** Any plugin can mark its own abilities as low, medium or high risk. Tillkeeper logs them, and high-risk ones wait for approval like a product deletion does. You can switch approval off for each one.
 * **A clear picture of what agents can do.** The Tillkeeper page lists every store ability available to agents, which ones change data, and which ones are protected.
 * **Your choice of strictness.** Require approval for every order status change, only for final statuses, or not at all; turn product deletion protection on or off.
 * **Works with any agent.** Tillkeeper protects WooCommerce's own standard abilities, so any agent or MCP client that calls them is covered without learning anything new.
 
 When Sitekeel or StoreWhy is installed, requests and rejections also go into their shared change journal, next to the changes agents made, so "who changed this price?" has an answer.
 
-Tillkeeper also adds two read abilities WooCommerce does not have yet: `tillkeeper/list-customers` and `tillkeeper/get-customer`, available only to users who can list site users.
+Tillkeeper also adds two read abilities WooCommerce does not have yet: `tillkeeper/list-customers` and `tillkeeper/get-customer`, available only to users who can list site users. They return names and emails, so MCP clients and the REST API only see them after you turn them on under **Tillkeeper > Protection**.
 
 = Tillkeeper Pro =
 
-[Tillkeeper Pro](https://cognitolab.net/products/tillkeeper) goes deeper on the same protection: a preview of every change before it is applied, limits for discounts and stock changes (anything over them goes to the approval queue), protection for product edits, an hourly limit on agent changes, a before/after history, and one-click rollback for price and stock changes.
+[Tillkeeper Pro](https://cognitolab.net/products/tillkeeper) goes deeper on the same protection: a preview of every change before it is applied, limits for discounts and stock changes (anything over them goes to the approval queue), protection for product edits, a policy for each agent (which abilities it may use, and how much it may change and refund in a day or a week), an hourly limit on agent changes, a before/after history, and one-click rollback for price and stock changes.
 
 == External services ==
 
@@ -67,7 +69,19 @@ Every guarded ability accepts an optional `tillkeeper_reason` text (up to 500 ch
 
 = Who can see customer data through the customer abilities? =
 
-Only users with the `list_users` capability (administrators and, by default, shop managers). An agent acting as a user without it gets a permission error. The activity log records the customer ID only.
+Only users with the `list_users` capability (administrators and, by default, shop managers). An agent acting as a user without it gets a permission error. MCP clients and the REST API don't see these abilities at all until you turn on **Customer data** under Tillkeeper > Protection. The activity log records the customer ID only.
+
+= How do I tell my agents apart in the log? =
+
+Create an application password for each agent under Users > Profile > Application Passwords, with a name such as "Claude Desktop" or "Support bot", and connect each agent with its own. Tillkeeper shows that name next to every call, request and email. Agents that run without one (for example through WP-CLI) show the user only.
+
+= I make a plugin. How do I tell Tillkeeper how risky my abilities are? =
+
+Add a `tillkeeper` key to your ability's `meta` when you register it:
+
+`'meta' => array( 'tillkeeper' => array( 'risk' => 'high', 'object_type' => 'campaign', 'id_key' => 'id' ) )`
+
+`risk` is `low` (reads), `medium` (changes a person can put back) or `high` (irreversible changes or money: these wait for approval). `object_type` and `id_key` are optional and only make the log easier to read. The key is ignored when Tillkeeper isn't active, so your plugin needs no dependency. For abilities you don't register yourself, use the `tillkeeper_ability_risks` filter with the same values, keyed by ability name. WooCommerce's and Tillkeeper's own abilities keep their built-in rules.
 
 = Does Tillkeeper slow my store down? =
 
@@ -75,7 +89,7 @@ No. It does nothing on the storefront. It only runs when an ability is called, a
 
 = What is not protected? =
 
-Tillkeeper guards the abilities WooCommerce registers for deleting products and changing order status. Product edits (prices, stock) are logged; guarding them with limits and previews is part of Tillkeeper Pro. Abilities registered by other plugins are not touched.
+Tillkeeper guards the abilities WooCommerce registers for deleting products and changing order status. Product edits (prices, stock) are logged; guarding them with limits and previews is part of Tillkeeper Pro. Abilities from other plugins are logged, and held for approval when high risk, if their plugin declares a risk (see above); other abilities are not touched.
 
 == Screenshots ==
 
@@ -84,6 +98,12 @@ Tillkeeper guards the abilities WooCommerce registers for deleting products and 
 3. The agent activity log.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: Risk registry. Any plugin can declare its abilities low, medium or high risk in the ability's `meta` (or with the `tillkeeper_ability_risks` filter). Declared abilities are logged; high-risk ones wait for approval, and you can switch that off per ability under Protection.
+* New: The activity log, the approval queue, emails and WP-CLI show which application password an agent used ("admin via Claude Desktop").
+* Changed: The customer abilities are now properly marked for MCP and the REST API, and are only offered there after you turn on **Customer data** under Protection (off by default, since they return names and emails).
+* For developers: approved requests pass `requested_by` and `connection` in the run context of `tlkp_guard_before_run` / `tlkp_guard_after_run`.
 
 = 1.1.0 =
 * New: Email to the store's administrators when a request starts waiting for approval, with a link to the queue (at most one every 15 minutes; configurable recipients; can be turned off).

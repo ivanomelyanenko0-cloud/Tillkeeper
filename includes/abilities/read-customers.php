@@ -92,6 +92,20 @@ function tlkp_ability_get_customer( $input ) {
 	return $summary;
 }
 
+/**
+ * MCP exposure of the customer abilities. They return names and emails, so
+ * they are off the MCP tool list (and the REST abilities endpoint) until the
+ * store owner opts in under Tillkeeper > Protection.
+ *
+ * @return array{public: bool, type: string}
+ */
+function tlkp_customers_mcp_meta() {
+	return array(
+		'public' => tlkp_get_settings()['customers_mcp'],
+		'type'   => 'tool',
+	);
+}
+
 function tlkp_register_customer_abilities() {
 	wp_register_ability(
 		TLKP_ABILITY_NAMESPACE . '/list-customers',
@@ -128,12 +142,13 @@ function tlkp_register_customer_abilities() {
 				),
 			),
 			'meta'                => array(
-				'annotations' => array(
+				'annotations'  => array(
 					'readonly'    => true,
 					'destructive' => false,
 					'idempotent'  => true,
 				),
-				'public'      => true,
+				'mcp'          => tlkp_customers_mcp_meta(),
+				'show_in_rest' => tlkp_get_settings()['customers_mcp'],
 			),
 		)
 	);
@@ -157,12 +172,13 @@ function tlkp_register_customer_abilities() {
 				'required'   => array( 'customer_id' ),
 			),
 			'meta'                => array(
-				'annotations' => array(
+				'annotations'  => array(
 					'readonly'    => true,
 					'destructive' => false,
 					'idempotent'  => true,
 				),
-				'public'      => true,
+				'mcp'          => tlkp_customers_mcp_meta(),
+				'show_in_rest' => tlkp_get_settings()['customers_mcp'],
 			),
 		)
 	);

@@ -73,7 +73,7 @@ class TLKP_CLI_Queue {
 				'requested'    => wp_date( 'Y-m-d H:i', $entry['time'] ),
 				'ability'      => $entry['ability'] . tlkp_describe_input( $entry ),
 				'object'       => tlkp_object_label( $entry['object_type'], $entry['object_id'] ),
-				'agent'        => tlkp_user_label( $entry['actor'] ),
+				'agent'        => tlkp_actor_label( $entry ),
 				'agent_reason' => isset( $entry['agent_reason'] ) ? $entry['agent_reason'] : '',
 				'why_it_waits' => implode( ' ', $entry['reasons'] ),
 				'status'       => $entry['status'],

@@ -51,10 +51,14 @@ function tlkp_approval_queue_add( $ability, array $input, array $decision, array
 	$queue = get_option( TLKP_APPROVAL_QUEUE_OPTION, array() );
 	$queue = is_array( $queue ) ? $queue : array();
 
+	$connection = tlkp_current_connection();
+
 	$entry = array(
 		'id'           => wp_generate_uuid4(),
 		'time'         => time(),
 		'actor'        => get_current_user_id(),
+		'app'          => $connection['app'],
+		'app_name'     => $connection['app_name'],
 		'ability'      => (string) $ability,
 		'object_type'  => (string) $config['object_type'],
 		'object_id'    => isset( $decision['object_id'] ) ? absint( $decision['object_id'] ) : 0,
@@ -231,9 +235,14 @@ function tlkp_approval_queue_approve( $id, $user_id ) {
 		$guarded[ $entry['ability'] ],
 		(array) $entry['input'],
 		array(
-			'via'         => 'approval',
-			'risk'        => 'high',
-			'approval_id' => $entry['id'],
+			'via'          => 'approval',
+			'risk'         => 'high',
+			'approval_id'  => $entry['id'],
+			'requested_by' => (int) $entry['actor'],
+			'connection'   => array(
+				'app'      => isset( $entry['app'] ) ? (string) $entry['app'] : '',
+				'app_name' => isset( $entry['app_name'] ) ? (string) $entry['app_name'] : '',
+			),
 		)
 	);
 

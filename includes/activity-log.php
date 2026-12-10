@@ -28,11 +28,15 @@ define( 'TLKP_ACTIVITY_LOG_LIMIT', 500 );
  *                               'approved', 'rejected'.
  *     @type string $note        Short, PII-free detail (reason, error code).
  *     @type int    $actor       User ID; defaults to the current user.
+ *     @type array  $connection  'app' and 'app_name' (tlkp_current_connection());
+ *                               defaults to the current request's connection.
  * }
  */
 function tlkp_activity_log_record( array $entry ) {
 	$log = get_option( TLKP_ACTIVITY_LOG_OPTION, array() );
 	$log = is_array( $log ) ? $log : array();
+
+	$connection = isset( $entry['connection'] ) && is_array( $entry['connection'] ) ? $entry['connection'] : tlkp_current_connection();
 
 	$log[] = array(
 		'id'          => wp_generate_uuid4(),
@@ -44,6 +48,8 @@ function tlkp_activity_log_record( array $entry ) {
 		'object_id'   => isset( $entry['object_id'] ) ? absint( $entry['object_id'] ) : 0,
 		'outcome'     => isset( $entry['outcome'] ) ? sanitize_key( $entry['outcome'] ) : 'ok',
 		'note'        => isset( $entry['note'] ) ? substr( sanitize_text_field( (string) $entry['note'] ), 0, 200 ) : '',
+		'app'         => isset( $connection['app'] ) ? (string) $connection['app'] : '',
+		'app_name'    => isset( $connection['app_name'] ) ? (string) $connection['app_name'] : '',
 	);
 
 	if ( count( $log ) > TLKP_ACTIVITY_LOG_LIMIT ) {
@@ -51,6 +57,35 @@ function tlkp_activity_log_record( array $entry ) {
 	}
 
 	update_option( TLKP_ACTIVITY_LOG_OPTION, $log, false );
+}
+
+/**
+ * Which connection the current request came through: the application
+ * password an agent signs in with (its name, e.g. "Claude Desktop", is set
+ * by the site owner). Empty for logged-in browser sessions and WP-CLI.
+ *
+ * @return array{app: string, app_name: string}
+ */
+function tlkp_current_connection() {
+	$connection = array(
+		'app'      => '',
+		'app_name' => '',
+	);
+	if ( ! function_exists( 'rest_get_authenticated_app_password' ) ) {
+		return $connection;
+	}
+	$uuid = rest_get_authenticated_app_password();
+	if ( ! $uuid ) {
+		return $connection;
+	}
+	$connection['app'] = (string) $uuid;
+	if ( class_exists( 'WP_Application_Passwords' ) ) {
+		$item = WP_Application_Passwords::get_user_application_password( get_current_user_id(), $uuid );
+		if ( $item && isset( $item['name'] ) ) {
+			$connection['app_name'] = substr( sanitize_text_field( (string) $item['name'] ), 0, 100 );
+		}
+	}
+	return $connection;
 }
 
 /**

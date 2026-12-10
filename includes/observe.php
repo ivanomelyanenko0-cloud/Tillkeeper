@@ -19,6 +19,8 @@ function tlkp_logged_namespaces() {
 	/**
 	 * Filters which ability namespaces the activity log records.
 	 *
+	 * Abilities with a declared risk (risk-registry.php) are logged too.
+	 *
 	 * @param string[] $prefixes Default: WooCommerce and Tillkeeper abilities.
 	 */
 	return (array) apply_filters( 'tlkp_logged_namespaces', array( 'woocommerce/', TLKP_ABILITY_NAMESPACE . '/' ) );
@@ -29,6 +31,9 @@ function tlkp_logged_namespaces() {
  * @return bool
  */
 function tlkp_is_logged_ability( $name ) {
+	if ( tlkp_ability_risk( $name ) ) {
+		return true;
+	}
 	foreach ( tlkp_logged_namespaces() as $prefix ) {
 		if ( 0 === strpos( (string) $name, (string) $prefix ) ) {
 			return true;
@@ -42,6 +47,10 @@ function tlkp_is_logged_ability( $name ) {
  * @return string 'read' or 'write', from the ability's own annotations.
  */
 function tlkp_ability_kind( $name ) {
+	$declaration = tlkp_ability_risk( $name );
+	if ( $declaration ) {
+		return 'low' === $declaration['risk'] ? 'read' : 'write';
+	}
 	$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( $name ) : null;
 	if ( ! $ability ) {
 		return 'write';
@@ -56,8 +65,12 @@ function tlkp_ability_kind( $name ) {
  * @return array{0: string, 1: int} Object type and ID.
  */
 function tlkp_ability_object( $name, $input ) {
-	$input = is_array( $input ) ? $input : array();
-	$map   = array(
+	$input       = is_array( $input ) ? $input : array();
+	$declaration = tlkp_ability_risk( $name );
+	if ( $declaration ) {
+		return array( $declaration['object_type'], tlkp_input_object_id( $name, $input ) );
+	}
+	$map = array(
 		'product_id'  => 'product',
 		'order_id'    => 'order',
 		'customer_id' => 'customer',

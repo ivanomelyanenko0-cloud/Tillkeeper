@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Tillkeeper – AI Agent Approvals & MCP Security for WooCommerce 1.1.0\n"
+"Project-Id-Version: Tillkeeper – AI Agent Approvals & MCP Security for WooCommerce 1.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/tillkeeper\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-22T03:43:04+00:00\n"
+"POT-Creation-Date: 2026-12-10T13:48:46+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: tillkeeper\n"
@@ -38,27 +38,27 @@ msgstr ""
 msgid "No customer exists with that ID."
 msgstr ""
 
-#: includes/abilities/read-customers.php:99
+#: includes/abilities/read-customers.php:113
 msgid "List customers"
 msgstr ""
 
-#: includes/abilities/read-customers.php:100
+#: includes/abilities/read-customers.php:114
 msgid "Lists WooCommerce customer accounts with contact details and lifetime order stats, optionally filtered by a search term."
 msgstr ""
 
-#: includes/abilities/read-customers.php:109
+#: includes/abilities/read-customers.php:123
 msgid "Optional search term matched against username, email or display name."
 msgstr ""
 
-#: includes/abilities/read-customers.php:144
+#: includes/abilities/read-customers.php:159
 msgid "Get customer"
 msgstr ""
 
-#: includes/abilities/read-customers.php:145
+#: includes/abilities/read-customers.php:160
 msgid "Fetches one customer account by ID, with contact details and lifetime order stats."
 msgstr ""
 
-#: includes/abilities/read-customers.php:154
+#: includes/abilities/read-customers.php:169
 msgid "The customer's user ID."
 msgstr ""
 
@@ -66,7 +66,7 @@ msgstr ""
 #: includes/admin-page.php:17
 #: includes/admin-page.php:23
 #: includes/admin-page.php:33
-#: includes/admin-page.php:143
+#: includes/admin-page.php:204
 msgid "Tillkeeper"
 msgstr ""
 
@@ -79,292 +79,333 @@ msgid "Overview"
 msgstr ""
 
 #: includes/admin-page.php:54
-#: includes/approval-queue.php:278
+#: includes/approval-queue.php:287
 msgid "You do not have permission to do this."
 msgstr ""
 
-#: includes/admin-page.php:87
+#: includes/admin-page.php:98
 msgid "Approved and applied."
 msgstr ""
 
-#: includes/admin-page.php:88
+#: includes/admin-page.php:99
 msgid "Could not run that request. See the activity log for the error."
 msgstr ""
 
-#: includes/admin-page.php:89
+#: includes/admin-page.php:100
 msgid "Rejected. Nothing was changed."
 msgstr ""
 
-#: includes/admin-page.php:90
+#: includes/admin-page.php:101
 msgid "Could not reject that request."
 msgstr ""
 
-#: includes/admin-page.php:91
+#: includes/admin-page.php:102
 msgid "Settings saved."
 msgstr ""
 
-#: includes/admin-page.php:92
+#: includes/admin-page.php:103
 msgid "Activity log cleared."
 msgstr ""
 
-#: includes/admin-page.php:105
+#. translators: 1: user login, 2: application password name, e.g. "Claude Desktop".
+#: includes/admin-page.php:148
+msgid "%1$s via %2$s"
+msgstr ""
+
+#. translators: %s: user login.
+#: includes/admin-page.php:152
+msgid "%s via an application password"
+msgstr ""
+
+#: includes/admin-page.php:163
 msgid "(unknown)"
 msgstr ""
 
 #. translators: 1: object type, 2: object ID.
-#: includes/admin-page.php:124
+#: includes/admin-page.php:182
 msgid "%1$s #%2$d"
 msgstr ""
 
-#: includes/admin-page.php:144
+#: includes/admin-page.php:205
 msgid "AI agents can read and change your store through the WordPress Abilities API. Tillkeeper records everything they do and holds the dangerous actions until a person approves them."
 msgstr ""
 
-#: includes/admin-page.php:147
+#: includes/admin-page.php:208
 msgid "Waiting for approval"
 msgstr ""
 
-#: includes/admin-page.php:151
-#: includes/admin-page.php:275
+#: includes/admin-page.php:212
+#: includes/admin-page.php:357
 msgid "When"
 msgstr ""
 
-#: includes/admin-page.php:152
+#: includes/admin-page.php:213
 msgid "Requested action"
 msgstr ""
 
-#: includes/admin-page.php:153
-#: includes/admin-page.php:277
+#: includes/admin-page.php:214
+#: includes/admin-page.php:359
 msgid "Object"
 msgstr ""
 
-#: includes/admin-page.php:154
+#: includes/admin-page.php:215
 msgid "Requested by"
 msgstr ""
 
-#: includes/admin-page.php:155
+#: includes/admin-page.php:216
 msgid "Why it waits"
 msgstr ""
 
-#: includes/admin-page.php:156
+#: includes/admin-page.php:217
 msgid "Decision"
 msgstr ""
 
-#: includes/admin-page.php:161
+#: includes/admin-page.php:222
 msgid "Nothing is waiting."
 msgstr ""
 
-#: includes/admin-page.php:172
+#: includes/admin-page.php:233
 msgid "The agent says:"
 msgstr ""
 
-#: includes/admin-page.php:180
+#: includes/admin-page.php:241
 msgid "Approve and run this action now?"
 msgstr ""
 
-#: includes/admin-page.php:180
+#: includes/admin-page.php:241
 msgid "Approve"
 msgstr ""
 
-#: includes/admin-page.php:181
+#: includes/admin-page.php:242
 msgid "Reject"
 msgstr ""
 
-#: includes/admin-page.php:191
+#: includes/admin-page.php:252
 msgid "Recently decided"
 msgstr ""
 
 #. translators: 1: date, 2: ability, 3: object, 4: status, 5: user.
-#: includes/admin-page.php:197
+#: includes/admin-page.php:258
 msgid "%1$s — %2$s on %3$s: %4$s by %5$s"
 msgstr ""
 
-#: includes/admin-page.php:205
-#: includes/admin-page.php:249
+#: includes/admin-page.php:266
+#: includes/admin-page.php:331
 msgid "Protection"
 msgstr ""
 
-#: includes/admin-page.php:212
+#: includes/admin-page.php:273
 msgid "Deleting products"
 msgstr ""
 
-#: includes/admin-page.php:214
+#: includes/admin-page.php:275
 msgid "An agent can only delete a product after a person approves it"
 msgstr ""
 
-#: includes/admin-page.php:218
+#: includes/admin-page.php:279
 msgid "Changing order status"
 msgstr ""
 
 #. translators: %s: list of statuses.
-#: includes/admin-page.php:221
+#: includes/admin-page.php:282
 msgid "Approval for final statuses only (%s)"
 msgstr ""
 
 #. translators: %s: list of statuses.
-#: includes/admin-page.php:222
+#: includes/admin-page.php:283
 msgid "Approval for every status change"
 msgstr ""
 
-#: includes/admin-page.php:223
+#: includes/admin-page.php:284
 msgid "No approval (not recommended)"
 msgstr ""
 
-#: includes/admin-page.php:228
+#: includes/admin-page.php:290
+#: includes/admin-page.php:293
+msgid "Abilities from other plugins"
+msgstr ""
+
+#. translators: 1: ability label, 2: ability name.
+#: includes/admin-page.php:295
+msgid "%1$s (%2$s) needs a person to approve it"
+msgstr ""
+
+#: includes/admin-page.php:298
+msgid "These plugins mark the abilities above as high risk. Approval is on until you turn it off."
+msgstr ""
+
+#: includes/admin-page.php:303
+msgid "Customer data"
+msgstr ""
+
+#: includes/admin-page.php:305
+msgid "Let MCP clients and the REST API use the customer abilities (names, emails and order totals)"
+msgstr ""
+
+#: includes/admin-page.php:306
+msgid "Off by default. Even when on, only users who can list site users get an answer."
+msgstr ""
+
+#: includes/admin-page.php:310
 msgid "Email"
 msgstr ""
 
-#: includes/admin-page.php:230
+#: includes/admin-page.php:312
 msgid "Email me when a request starts waiting for approval"
 msgstr ""
 
-#: includes/admin-page.php:232
+#: includes/admin-page.php:314
 msgid "Send to (comma-separated; empty = the site admin email):"
 msgstr ""
 
-#: includes/admin-page.php:235
+#: includes/admin-page.php:317
 msgid "At most one email every 15 minutes; requests that arrive in between are listed in the next one."
 msgstr ""
 
-#: includes/admin-page.php:239
+#: includes/admin-page.php:321
 msgid "Save protection settings"
 msgstr ""
 
-#: includes/admin-page.php:242
-msgid "Store abilities agents can use"
+#: includes/admin-page.php:324
+msgid "Abilities agents can use"
 msgstr ""
 
-#: includes/admin-page.php:246
-#: includes/admin-page.php:276
+#: includes/admin-page.php:328
+#: includes/admin-page.php:358
 msgid "Ability"
 msgstr ""
 
-#: includes/admin-page.php:247
+#: includes/admin-page.php:329
 msgid "What it does"
 msgstr ""
 
-#: includes/admin-page.php:248
+#: includes/admin-page.php:330
 msgid "Type"
 msgstr ""
 
-#: includes/admin-page.php:264
+#: includes/admin-page.php:346
 msgid "Tillkeeper Pro adds previews before changes, limits for prices and stock, product edits under protection, and one-click rollback."
 msgstr ""
 
-#: includes/admin-page.php:267
+#: includes/admin-page.php:349
 msgid "Agent activity"
 msgstr ""
 
-#: includes/admin-page.php:269
+#: includes/admin-page.php:351
 msgid "Everything"
 msgstr ""
 
-#: includes/admin-page.php:270
+#: includes/admin-page.php:352
 msgid "Changes only"
 msgstr ""
 
-#: includes/admin-page.php:278
-msgid "User"
+#: includes/admin-page.php:360
+msgid "Agent"
 msgstr ""
 
-#: includes/admin-page.php:279
+#: includes/admin-page.php:361
 msgid "Result"
 msgstr ""
 
-#: includes/admin-page.php:284
+#: includes/admin-page.php:366
 msgid "No agent activity yet."
 msgstr ""
 
-#: includes/admin-page.php:301
+#: includes/admin-page.php:383
 msgid "Clear the activity log?"
 msgstr ""
 
-#: includes/admin-page.php:301
+#: includes/admin-page.php:383
 msgid "Clear activity log"
 msgstr ""
 
-#: includes/admin-page.php:313
+#: includes/admin-page.php:395
 msgid "Done"
 msgstr ""
 
-#: includes/admin-page.php:314
+#: includes/admin-page.php:396
 msgid "Applied"
 msgstr ""
 
-#: includes/admin-page.php:315
+#: includes/admin-page.php:397
 msgid "Held for approval"
 msgstr ""
 
-#: includes/admin-page.php:316
+#: includes/admin-page.php:398
 msgid "Preview only"
 msgstr ""
 
-#: includes/admin-page.php:317
+#: includes/admin-page.php:399
 msgid "Approved and applied"
 msgstr ""
 
-#: includes/admin-page.php:318
+#: includes/admin-page.php:400
 msgid "Rejected"
 msgstr ""
 
-#: includes/admin-page.php:319
+#: includes/admin-page.php:401
 msgid "Failed"
 msgstr ""
 
 #. translators: %s: order status.
-#: includes/admin-page.php:335
+#: includes/admin-page.php:417
 msgid "→ %s"
 msgstr ""
 
-#: includes/admin-page.php:337
+#: includes/admin-page.php:419
 msgid "(permanently)"
 msgstr ""
 
-#: includes/admin-page.php:337
+#: includes/admin-page.php:419
 msgid "(to trash)"
 msgstr ""
 
-#: includes/admin-page.php:372
+#. translators: %s: risk class, e.g. "High risk".
+#: includes/admin-page.php:461
+msgid "%s (declared by its plugin)"
+msgstr ""
+
+#: includes/admin-page.php:463
 msgid "Read"
 msgstr ""
 
-#: includes/admin-page.php:374
+#: includes/admin-page.php:465
 msgid "Change (destructive)"
 msgstr ""
 
-#: includes/admin-page.php:376
+#: includes/admin-page.php:467
 msgid "Change"
 msgstr ""
 
-#: includes/admin-page.php:381
+#: includes/admin-page.php:472
 msgid "Guarded"
 msgstr ""
 
-#: includes/admin-page.php:384
-#: includes/admin-page.php:387
+#: includes/admin-page.php:475
+#: includes/admin-page.php:478
 msgid "Logged"
 msgstr ""
 
-#: includes/admin-page.php:387
+#: includes/admin-page.php:478
 msgid "Logged only — runs immediately"
 msgstr ""
 
-#: includes/approval-queue.php:121
-#: includes/approval-queue.php:134
+#: includes/approval-queue.php:125
+#: includes/approval-queue.php:138
 msgid "No request with this ID."
 msgstr ""
 
-#: includes/approval-queue.php:134
+#: includes/approval-queue.php:138
 msgid "More than one request starts with this ID. Use more characters."
 msgstr ""
 
-#: includes/approval-queue.php:221
-#: includes/approval-queue.php:255
+#: includes/approval-queue.php:225
+#: includes/approval-queue.php:264
 #: includes/cli.php:140
 msgid "This request is no longer pending."
 msgstr ""
 
-#: includes/approval-queue.php:226
+#: includes/approval-queue.php:230
 msgid "This ability is no longer guarded by Tillkeeper."
 msgstr ""
 
@@ -398,28 +439,34 @@ msgstr[1] ""
 msgid "Done."
 msgstr ""
 
-#: includes/guard.php:119
+#: includes/guard.php:129
+#: includes/guard.php:153
 msgid "What Tillkeeper did with this call: pending approval, preview, or applied."
 msgstr ""
 
-#: includes/guard.php:148
+#: includes/guard.php:185
 msgid "Optional: one or two sentences on why you are doing this. If the action has to wait for a person, they see it next to the request when they decide."
 msgstr ""
 
-#: includes/guard.php:209
+#. translators: %s: ability label, e.g. "Delete campaign".
+#: includes/guard.php:262
+msgid "\"%s\" is marked as high risk by the plugin that adds it, so a person has to approve it."
+msgstr ""
+
+#: includes/guard.php:273
 msgid "Deleting a product needs a person to approve it."
 msgstr ""
 
 #. translators: %s: order status slug, e.g. "completed".
-#: includes/guard.php:222
+#: includes/guard.php:286
 msgid "Changing an order to \"%s\" needs a person to approve it."
 msgstr ""
 
-#: includes/guard.php:281
+#: includes/guard.php:345
 msgid "This action needs a store administrator to approve it in Tillkeeper before it runs. Nothing has been changed."
 msgstr ""
 
-#: includes/guard.php:308
+#: includes/guard.php:372
 msgid "The underlying WooCommerce ability is not registered."
 msgstr ""
 
@@ -457,4 +504,16 @@ msgstr ""
 
 #: includes/notify.php:107
 msgid "You get these emails because Tillkeeper is set to notify you. Change it under Tillkeeper > Protection."
+msgstr ""
+
+#: includes/risk-registry.php:172
+msgid "Low risk"
+msgstr ""
+
+#: includes/risk-registry.php:173
+msgid "Medium risk"
+msgstr ""
+
+#: includes/risk-registry.php:174
+msgid "High risk"
 msgstr ""

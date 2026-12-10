@@ -88,7 +88,7 @@ function tlkp_send_pending_notice() {
 	foreach ( $new as $entry ) {
 		$lines[] = '- ' . $entry['ability'] . tlkp_describe_input( $entry ) . ' · ' . tlkp_object_label( $entry['object_type'], $entry['object_id'] );
 		/* translators: %s: user login of the agent. */
-		$lines[] = '  ' . sprintf( __( 'Requested by: %s', 'tillkeeper' ), tlkp_user_label( $entry['actor'] ) );
+		$lines[] = '  ' . sprintf( __( 'Requested by: %s', 'tillkeeper' ), tlkp_actor_label( $entry ) );
 		if ( ! empty( $entry['agent_reason'] ) ) {
 			/* translators: %s: the agent's own explanation. */
 			$lines[] = '  ' . sprintf( __( 'The agent says: %s', 'tillkeeper' ), $entry['agent_reason'] );

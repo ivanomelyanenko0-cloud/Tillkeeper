@@ -57,12 +57,23 @@ function tlkp_handle_admin_forms() {
 
 	$form = isset( $_POST['tlkp_form'] ) ? sanitize_key( wp_unslash( $_POST['tlkp_form'] ) ) : '';
 	if ( 'settings' === $form ) {
+		tlkp_load_abilities();
+		// Approval stays off for abilities that aren't on the form now (their plugin is inactive).
+		$shown   = array_keys( tlkp_declared_high_abilities() );
+		$checked = isset( $_POST['declared_approval'] ) ? array_map( 'tlkp_sanitize_ability_name', (array) wp_unslash( $_POST['declared_approval'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each name is sanitized by tlkp_sanitize_ability_name().
+		$off     = array_merge(
+			array_diff( tlkp_get_settings()['declared_approval_off'], $shown ),
+			array_diff( $shown, $checked )
+		);
+
 		tlkp_update_settings(
 			array(
-				'guard_product_delete' => ! empty( $_POST['guard_product_delete'] ),
-				'order_status_mode'    => isset( $_POST['order_status_mode'] ) ? sanitize_key( wp_unslash( $_POST['order_status_mode'] ) ) : '',
-				'notify'               => ! empty( $_POST['notify'] ),
-				'notify_to'            => isset( $_POST['notify_to'] ) ? sanitize_text_field( wp_unslash( $_POST['notify_to'] ) ) : '',
+				'guard_product_delete'  => ! empty( $_POST['guard_product_delete'] ),
+				'order_status_mode'     => isset( $_POST['order_status_mode'] ) ? sanitize_key( wp_unslash( $_POST['order_status_mode'] ) ) : '',
+				'notify'                => ! empty( $_POST['notify'] ),
+				'notify_to'             => isset( $_POST['notify_to'] ) ? sanitize_text_field( wp_unslash( $_POST['notify_to'] ) ) : '',
+				'declared_approval_off' => $off,
+				'customers_mcp'         => ! empty( $_POST['customers_mcp'] ),
 			)
 		);
 		$notice = 'settings_saved';
@@ -94,6 +105,53 @@ function tlkp_render_notice() {
 	if ( isset( $messages[ $key ] ) ) {
 		printf( '<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>', esc_attr( $messages[ $key ][0] ), esc_html( $messages[ $key ][1] ) );
 	}
+}
+
+/**
+ * Makes sure every ability has registered, so risks declared in
+ * registrations are known.
+ */
+function tlkp_load_abilities() {
+	if ( function_exists( 'wp_get_abilities' ) ) {
+		wp_get_abilities();
+	}
+}
+
+/**
+ * Declared high-risk abilities that are registered right now.
+ *
+ * @return array<string, string> Name => label.
+ */
+function tlkp_declared_high_abilities() {
+	$abilities = array();
+	foreach ( tlkp_declared_risks() as $name => $declaration ) {
+		if ( 'high' !== $declaration['risk'] ) {
+			continue;
+		}
+		$ability = function_exists( 'wp_get_ability' ) && wp_has_ability( $name ) ? wp_get_ability( $name ) : null;
+		if ( $ability ) {
+			$abilities[ $name ] = $ability->get_label();
+		}
+	}
+	ksort( $abilities );
+	return $abilities;
+}
+
+/**
+ * @param array $entry Log or queue entry with 'actor' and optional 'app_name'.
+ * @return string "login", or "login via Claude Desktop" for an application password.
+ */
+function tlkp_actor_label( array $entry ) {
+	$user = tlkp_user_label( isset( $entry['actor'] ) ? $entry['actor'] : 0 );
+	if ( ! empty( $entry['app_name'] ) ) {
+		/* translators: 1: user login, 2: application password name, e.g. "Claude Desktop". */
+		return sprintf( __( '%1$s via %2$s', 'tillkeeper' ), $user, $entry['app_name'] );
+	}
+	if ( ! empty( $entry['app'] ) ) {
+		/* translators: %s: user login. */
+		return sprintf( __( '%s via an application password', 'tillkeeper' ), $user );
+	}
+	return $user;
 }
 
 /**
@@ -132,12 +190,15 @@ function tlkp_render_admin_page() {
 		return;
 	}
 
+	tlkp_load_abilities();
+
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
 	$kind     = isset( $_GET['kind'] ) && 'write' === $_GET['kind'] ? 'write' : '';
 	$pending  = tlkp_approval_queue_get_pending();
 	$resolved = tlkp_approval_queue_get_resolved( 10 );
 	$settings = tlkp_get_settings();
 	$log      = tlkp_activity_log_get( 100, $kind );
+	$declared = tlkp_declared_high_abilities();
 	?>
 	<div class="wrap tlkp-wrap">
 		<h1><?php esc_html_e( 'Tillkeeper', 'tillkeeper' ); ?></h1>
@@ -165,7 +226,7 @@ function tlkp_render_admin_page() {
 						<td><?php echo esc_html( wp_date( 'Y-m-d H:i', $entry['time'] ) ); ?></td>
 						<td><code><?php echo esc_html( $entry['ability'] ); ?></code><?php echo esc_html( tlkp_describe_input( $entry ) ); ?></td>
 						<td><?php echo esc_html( tlkp_object_label( $entry['object_type'], $entry['object_id'] ) ); ?></td>
-						<td><?php echo esc_html( tlkp_user_label( $entry['actor'] ) ); ?></td>
+						<td><?php echo esc_html( tlkp_actor_label( $entry ) ); ?></td>
 						<td>
 							<?php echo esc_html( implode( ' ', $entry['reasons'] ) ); ?>
 							<?php if ( ! empty( $entry['agent_reason'] ) ) : ?>
@@ -224,6 +285,27 @@ function tlkp_render_admin_page() {
 						</fieldset>
 					</td>
 				</tr>
+				<?php if ( $declared ) : ?>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Abilities from other plugins', 'tillkeeper' ); ?></th>
+						<td>
+							<fieldset>
+								<legend class="screen-reader-text"><?php esc_html_e( 'Abilities from other plugins', 'tillkeeper' ); ?></legend>
+								<?php foreach ( $declared as $name => $label ) : ?>
+									<label><input type="checkbox" name="declared_approval[]" value="<?php echo esc_attr( $name ); ?>" <?php checked( ! in_array( $name, $settings['declared_approval_off'], true ) ); ?> /> <?php echo esc_html( sprintf( /* translators: 1: ability label, 2: ability name. */ __( '%1$s (%2$s) needs a person to approve it', 'tillkeeper' ), $label, $name ) ); ?></label><br />
+								<?php endforeach; ?>
+							</fieldset>
+							<p class="description"><?php esc_html_e( 'These plugins mark the abilities above as high risk. Approval is on until you turn it off.', 'tillkeeper' ); ?></p>
+						</td>
+					</tr>
+				<?php endif; ?>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Customer data', 'tillkeeper' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="customers_mcp" value="1" <?php checked( $settings['customers_mcp'] ); ?> /> <?php esc_html_e( 'Let MCP clients and the REST API use the customer abilities (names, emails and order totals)', 'tillkeeper' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Off by default. Even when on, only users who can list site users get an answer.', 'tillkeeper' ); ?></p>
+					</td>
+				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Email', 'tillkeeper' ); ?></th>
 					<td>
@@ -239,7 +321,7 @@ function tlkp_render_admin_page() {
 			<?php submit_button( __( 'Save protection settings', 'tillkeeper' ) ); ?>
 		</form>
 
-		<h3><?php esc_html_e( 'Store abilities agents can use', 'tillkeeper' ); ?></h3>
+		<h3><?php esc_html_e( 'Abilities agents can use', 'tillkeeper' ); ?></h3>
 		<table class="widefat striped">
 			<thead>
 				<tr>
@@ -275,7 +357,7 @@ function tlkp_render_admin_page() {
 					<th><?php esc_html_e( 'When', 'tillkeeper' ); ?></th>
 					<th><?php esc_html_e( 'Ability', 'tillkeeper' ); ?></th>
 					<th><?php esc_html_e( 'Object', 'tillkeeper' ); ?></th>
-					<th><?php esc_html_e( 'User', 'tillkeeper' ); ?></th>
+					<th><?php esc_html_e( 'Agent', 'tillkeeper' ); ?></th>
 					<th><?php esc_html_e( 'Result', 'tillkeeper' ); ?></th>
 				</tr>
 			</thead>
@@ -288,7 +370,7 @@ function tlkp_render_admin_page() {
 						<td><?php echo esc_html( wp_date( 'Y-m-d H:i:s', $entry['time'] ) ); ?></td>
 						<td><code><?php echo esc_html( $entry['ability'] ); ?></code></td>
 						<td><?php echo esc_html( tlkp_object_label( $entry['object_type'], $entry['object_id'] ) ); ?></td>
-						<td><?php echo esc_html( tlkp_user_label( $entry['actor'] ) ); ?></td>
+						<td><?php echo esc_html( tlkp_actor_label( $entry ) ); ?></td>
 						<td><?php echo esc_html( tlkp_outcome_label( $entry['outcome'] ) . ( '' !== $entry['note'] ? ' — ' . $entry['note'] : '' ) ); ?></td>
 					</tr>
 				<?php endforeach; ?>
@@ -348,7 +430,7 @@ function tlkp_describe_input( array $entry ) {
 }
 
 /**
- * @return array[] One row per WooCommerce / Tillkeeper ability.
+ * @return array[] One row per WooCommerce, Tillkeeper or declared ability.
  */
 function tlkp_store_abilities_overview() {
 	if ( ! function_exists( 'wp_get_abilities' ) ) {
@@ -368,7 +450,16 @@ function tlkp_store_abilities_overview() {
 		$read        = ! empty( $annotations['readonly'] );
 		$destructive = ! empty( $annotations['destructive'] );
 
-		if ( $read ) {
+		$declaration = tlkp_ability_risk( $name );
+		if ( $declaration ) {
+			$read        = 'low' === $declaration['risk'];
+			$destructive = 'high' === $declaration['risk'];
+		}
+
+		if ( $declaration ) {
+			/* translators: %s: risk class, e.g. "High risk". */
+			$type = sprintf( __( '%s (declared by its plugin)', 'tillkeeper' ), tlkp_risk_label( $declaration['risk'] ) );
+		} elseif ( $read ) {
 			$type = __( 'Read', 'tillkeeper' );
 		} elseif ( $destructive ) {
 			$type = __( 'Change (destructive)', 'tillkeeper' );

@@ -16,25 +16,34 @@ define( 'TLKP_SETTINGS_OPTION', 'tlkp_settings' );
  * Safe by default: deleting a product and moving an order to a final state
  * always wait for a person.
  *
- * @return array{guard_product_delete: bool, order_status_mode: string, notify: bool, notify_to: string}
+ * Customer abilities stay off the MCP tool list until the owner opts in:
+ * they return names and emails.
+ *
+ * @return array{guard_product_delete: bool, order_status_mode: string, notify: bool, notify_to: string, declared_approval_off: string[], customers_mcp: bool}
  */
 function tlkp_default_settings() {
 	return array(
-		'guard_product_delete' => true,
-		'order_status_mode'    => 'final',
-		'notify'               => true,
-		'notify_to'            => '',
+		'guard_product_delete'  => true,
+		'order_status_mode'     => 'final',
+		'notify'                => true,
+		'notify_to'             => '',
+		'declared_approval_off' => array(),
+		'customers_mcp'         => false,
 	);
 }
 
 /**
- * @return array{guard_product_delete: bool, order_status_mode: string, notify: bool, notify_to: string}
+ * @return array{guard_product_delete: bool, order_status_mode: string, notify: bool, notify_to: string, declared_approval_off: string[], customers_mcp: bool}
  */
 function tlkp_get_settings() {
 	$stored = get_option( TLKP_SETTINGS_OPTION, array() );
 	$stored = is_array( $stored ) ? $stored : array();
 
-	return array_merge( tlkp_default_settings(), array_intersect_key( $stored, tlkp_default_settings() ) );
+	$settings                          = array_merge( tlkp_default_settings(), array_intersect_key( $stored, tlkp_default_settings() ) );
+	$settings['declared_approval_off'] = array_values( array_filter( array_map( 'strval', (array) $settings['declared_approval_off'] ) ) );
+	$settings['customers_mcp']         = (bool) $settings['customers_mcp'];
+
+	return $settings;
 }
 
 /**
@@ -43,14 +52,25 @@ function tlkp_get_settings() {
  */
 function tlkp_update_settings( array $input ) {
 	$settings = array(
-		'guard_product_delete' => ! empty( $input['guard_product_delete'] ),
-		'order_status_mode'    => isset( $input['order_status_mode'] ) && in_array( $input['order_status_mode'], array( 'all', 'final', 'off' ), true ) ? $input['order_status_mode'] : 'final',
-		'notify'               => ! empty( $input['notify'] ),
-		'notify_to'            => isset( $input['notify_to'] ) ? implode( ', ', array_filter( array_map( 'sanitize_email', preg_split( '/[\s,;]+/', (string) $input['notify_to'], -1, PREG_SPLIT_NO_EMPTY ) ) ) ) : '',
+		'guard_product_delete'  => ! empty( $input['guard_product_delete'] ),
+		'order_status_mode'     => isset( $input['order_status_mode'] ) && in_array( $input['order_status_mode'], array( 'all', 'final', 'off' ), true ) ? $input['order_status_mode'] : 'final',
+		'notify'                => ! empty( $input['notify'] ),
+		'notify_to'             => isset( $input['notify_to'] ) ? implode( ', ', array_filter( array_map( 'sanitize_email', preg_split( '/[\s,;]+/', (string) $input['notify_to'], -1, PREG_SPLIT_NO_EMPTY ) ) ) ) : '',
+		'declared_approval_off' => isset( $input['declared_approval_off'] ) ? array_values( array_unique( array_filter( array_map( 'tlkp_sanitize_ability_name', (array) $input['declared_approval_off'] ) ) ) ) : array(),
+		'customers_mcp'         => ! empty( $input['customers_mcp'] ),
 	);
 	update_option( TLKP_SETTINGS_OPTION, $settings, false );
 
 	return $settings;
+}
+
+/**
+ * @param mixed $name Raw ability name.
+ * @return string "namespace/ability-name" in lower case, or '' when not valid.
+ */
+function tlkp_sanitize_ability_name( $name ) {
+	$name = strtolower( trim( (string) $name ) );
+	return preg_match( '#^[a-z0-9-]+(/[a-z0-9-]+)+$#', $name ) ? $name : '';
 }
 
 /**
