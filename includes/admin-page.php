@@ -1,6 +1,7 @@
 <?php
 /**
- * Admin page: approval queue, protection settings and the agent activity log.
+ * Admin page: approval queue, what agents did, protection settings and the
+ * full activity log.
  *
  * @package Tillkeeper
  */
@@ -74,6 +75,8 @@ function tlkp_handle_admin_forms() {
 				'notify_to'             => isset( $_POST['notify_to'] ) ? sanitize_text_field( wp_unslash( $_POST['notify_to'] ) ) : '',
 				'declared_approval_off' => $off,
 				'customers_mcp'         => ! empty( $_POST['customers_mcp'] ),
+				'log_limit'             => isset( $_POST['log_limit'] ) ? absint( $_POST['log_limit'] ) : TLKP_ACTIVITY_LOG_LIMIT,
+				'queue_limit'           => isset( $_POST['queue_limit'] ) ? absint( $_POST['queue_limit'] ) : TLKP_APPROVAL_QUEUE_LIMIT,
 			)
 		);
 		$notice = 'settings_saved';
@@ -175,7 +178,7 @@ function tlkp_object_label( $type, $id ) {
 	if ( 'product' === $type && function_exists( 'wc_get_product' ) ) {
 		$product = wc_get_product( $id );
 		if ( $product ) {
-			return sprintf( '%s #%d', $product->get_name(), $id );
+			return sprintf( '%s #%d', html_entity_decode( wp_strip_all_tags( $product->get_name() ), ENT_QUOTES, 'UTF-8' ), $id );
 		}
 	}
 	/* translators: 1: object type, 2: object ID. */
@@ -263,6 +266,8 @@ function tlkp_render_admin_page() {
 			</details>
 		<?php endif; ?>
 
+		<?php tlkp_render_feed(); ?>
+
 		<h2><?php esc_html_e( 'Protection', 'tillkeeper' ); ?></h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'tlkp_admin_form' ); ?>
@@ -317,6 +322,20 @@ function tlkp_render_admin_page() {
 						<p class="description"><?php esc_html_e( 'At most one email every 15 minutes; requests that arrive in between are listed in the next one.', 'tillkeeper' ); ?></p>
 					</td>
 				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'What to keep', 'tillkeeper' ); ?></th>
+					<td>
+						<p>
+							<label for="tlkp-log-limit"><?php esc_html_e( 'Entries in the activity log:', 'tillkeeper' ); ?></label>
+							<input type="number" id="tlkp-log-limit" class="small-text" name="log_limit" min="100" max="5000" step="1" value="<?php echo esc_attr( (string) $settings['log_limit'] ); ?>" />
+						</p>
+						<p>
+							<label for="tlkp-queue-limit"><?php esc_html_e( 'Requests in the approval queue, decided ones included:', 'tillkeeper' ); ?></label>
+							<input type="number" id="tlkp-queue-limit" class="small-text" name="queue_limit" min="50" max="1000" step="1" value="<?php echo esc_attr( (string) $settings['queue_limit'] ); ?>" />
+						</p>
+						<p class="description"><?php esc_html_e( 'The oldest are dropped first; requests that still wait stay longest. The log is saved with every agent call, so on a busy store keep it as long as you need and no longer.', 'tillkeeper' ); ?></p>
+					</td>
+				</tr>
 			</table>
 			<?php submit_button( __( 'Save protection settings', 'tillkeeper' ) ); ?>
 		</form>
@@ -346,10 +365,10 @@ function tlkp_render_admin_page() {
 			<p class="description"><?php esc_html_e( 'Tillkeeper Pro adds previews before changes, limits for prices and stock, product edits under protection, and one-click rollback.', 'tillkeeper' ); ?></p>
 		<?php endif; ?>
 
-		<h2><?php esc_html_e( 'Agent activity', 'tillkeeper' ); ?></h2>
+		<h2 id="tlkp-log"><?php esc_html_e( 'Full log', 'tillkeeper' ); ?></h2>
 		<p class="tlkp-log-tools">
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=tillkeeper' ) ); ?>" class="<?php echo '' === $kind ? 'current' : ''; ?>"><?php esc_html_e( 'Everything', 'tillkeeper' ); ?></a> |
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=tillkeeper&kind=write' ) ); ?>" class="<?php echo 'write' === $kind ? 'current' : ''; ?>"><?php esc_html_e( 'Changes only', 'tillkeeper' ); ?></a>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=tillkeeper#tlkp-log' ) ); ?>" class="<?php echo '' === $kind ? 'current' : ''; ?>"><?php esc_html_e( 'Everything', 'tillkeeper' ); ?></a> |
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=tillkeeper&kind=write#tlkp-log' ) ); ?>" class="<?php echo 'write' === $kind ? 'current' : ''; ?>"><?php esc_html_e( 'Changes only', 'tillkeeper' ); ?></a>
 		</p>
 		<table class="widefat striped">
 			<thead>
@@ -371,11 +390,17 @@ function tlkp_render_admin_page() {
 						<td><code><?php echo esc_html( $entry['ability'] ); ?></code></td>
 						<td><?php echo esc_html( tlkp_object_label( $entry['object_type'], $entry['object_id'] ) ); ?></td>
 						<td><?php echo esc_html( tlkp_actor_label( $entry ) ); ?></td>
-						<td><?php echo esc_html( tlkp_outcome_label( $entry['outcome'] ) . ( '' !== $entry['note'] ? ' — ' . $entry['note'] : '' ) ); ?></td>
+						<td><?php echo esc_html( tlkp_outcome_label( $entry['outcome'] ) . ( ! empty( $entry['count'] ) ? ' ×' . (int) $entry['count'] : '' ) . ( '' !== $entry['note'] ? ' — ' . $entry['note'] : '' ) ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
 		</table>
+		<?php
+		/**
+		 * Fires below the full log, for tools that work on it.
+		 */
+		do_action( 'tlkp_log_tools' );
+		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="tlkp-clear">
 			<?php wp_nonce_field( 'tlkp_admin_form' ); ?>
 			<input type="hidden" name="action" value="tlkp_admin_form" />
@@ -398,6 +423,7 @@ function tlkp_outcome_label( $outcome ) {
 		'preview'          => __( 'Preview only', 'tillkeeper' ),
 		'approved'         => __( 'Approved and applied', 'tillkeeper' ),
 		'rejected'         => __( 'Rejected', 'tillkeeper' ),
+		'refused'          => __( 'Blocked', 'tillkeeper' ),
 		'error'            => __( 'Failed', 'tillkeeper' ),
 	);
 	return isset( $labels[ $outcome ] ) ? $labels[ $outcome ] : $outcome;

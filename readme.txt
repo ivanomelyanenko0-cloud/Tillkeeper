@@ -3,7 +3,7 @@ Contributors: lukystile
 Tags: mcp, ai agent, woocommerce, abilities api, security
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,6 +20,7 @@ AI agents such as ChatGPT, Claude or your own bots can now work with a WooCommer
 * **You hear about it at once.** When a request starts waiting, the store's administrators get an email with a link to the queue. An agent that sends twenty requests in a minute causes one email, not twenty.
 * **The agent can say why.** Guarded abilities accept an optional `tillkeeper_reason`; whoever decides sees the agent's explanation next to the request, in the email and on the Tillkeeper page.
 * **Decide from the command line too.** `wp tillkeeper queue list`, `wp tillkeeper queue approve <id>` and `wp tillkeeper queue reject <id>`.
+* **What agents did today, in plain words.** The Tillkeeper page tells you per agent what was changed, what is waiting for you, what was blocked and why, and how much was only looked up - for today, yesterday or the last seven days. Repeated calls are one line, and a request and your decision on it are one line too.
 * **A log of everything agents do.** Every call to a WooCommerce ability - reads and changes - is recorded: which ability, which product or order, which user, and what happened. The log stores IDs only, never customer names, emails or addresses.
 * **See which agent did it.** Give each AI client its own application password ("Claude Desktop", "Support bot"), and the log, the queue and the emails show which one made each call.
 * **Other plugins' abilities too.** Any plugin can mark its own abilities as low, medium or high risk. Tillkeeper logs them, and high-risk ones wait for approval like a product deletion does. You can switch approval off for each one.
@@ -33,7 +34,7 @@ Tillkeeper also adds two read abilities WooCommerce does not have yet: `tillkeep
 
 = Tillkeeper Pro =
 
-[Tillkeeper Pro](https://cognitolab.net/products/tillkeeper) goes deeper on the same protection: a preview of every change before it is applied, limits for discounts and stock changes (anything over them goes to the approval queue), protection for product edits, a policy for each agent (which abilities it may use, and how much it may change and refund in a day or a week), an hourly limit on agent changes, a before/after history, and one-click rollback for price and stock changes.
+[Tillkeeper Pro](https://cognitolab.net/products/tillkeeper) goes deeper on the same protection: a preview of every change before it is applied, limits for discounts and stock changes (anything over them goes to the approval queue), protection for product edits, a policy for each agent (which abilities it may use, and how much it may change and refund in a day or a week), an hourly limit on agent changes, a before/after history, one-click rollback for price and stock changes, alerts in Slack, Microsoft Teams or through a webhook, a weekly digest, and CSV downloads.
 
 == External services ==
 
@@ -54,6 +55,10 @@ Only with guardrails. WooCommerce's own abilities let a connected agent delete p
 = Does an agent need to know about Tillkeeper? =
 
 No. Tillkeeper wraps WooCommerce's own `product-delete` and `order-update-status` abilities. Any agent calling those standard abilities is protected automatically.
+
+= How long is the activity kept? =
+
+The log keeps the last 500 calls and the queue the last 200 requests. You can change both under Tillkeeper > Protection (up to 5000 and 1000). When the queue is full, requests that are already decided are dropped first.
 
 = Can an agent approve its own request? =
 
@@ -95,9 +100,18 @@ Tillkeeper guards the abilities WooCommerce registers for deleting products and 
 
 1. Requests waiting for approval, with Approve and Reject, and the protection settings.
 2. Store abilities agents can use and how each one is protected.
-3. The agent activity log.
+3. The full activity log.
 
 == Changelog ==
+
+= 1.3.0 =
+* New: "What agents did" on the Tillkeeper page. Per agent and in plain words: what was changed, what is waiting for you, what was blocked and why, and how much was only looked up. Today, yesterday or the last 7 days. The full log is still there below.
+* New: choose how many log entries and requests to keep under Protection (the log used to stop at 500, the queue at 200).
+* New: calls that a rule turned down are logged as "Blocked", with the reason. An agent that repeats the same refused call is one entry with a count, so it can't push everything else out of the log.
+* Changed: when the approval queue is full, decided requests are dropped before ones that still wait.
+* Fix: something an agent created (a product, for example) is logged with its ID.
+* Fix: product names with special characters, such as "&", were shown as HTML code in the queue, emails and WP-CLI.
+* For developers: new action `tlkp_activity_logged`; log entries about a request carry its `approval_id`, and decisions carry the `agent` that asked.
 
 = 1.2.0 =
 * New: Risk registry. Any plugin can declare its abilities low, medium or high risk in the ability's `meta` (or with the `tillkeeper_ability_risks` filter). Declared abilities are logged; high-risk ones wait for approval, and you can switch that off per ability under Protection.

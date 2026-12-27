@@ -43,3 +43,35 @@
 	border-left: 3px solid #2271b1;
 	background: #f0f6fc;
 }
+
+.tlkp-agent {
+	max-width: 900px;
+	margin: 0 0 12px;
+	padding: 4px 16px 10px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+}
+
+.tlkp-agent h3 {
+	margin: 10px 0;
+}
+
+.tlkp-when {
+	margin-left: 6px;
+	font-size: 12px;
+	font-weight: 400;
+	color: #50575e;
+}
+
+.tlkp-state {
+	display: inline-block;
+	min-width: 11em;
+	font-weight: 600;
+	color: #50575e;
+}
+
+.tlkp-state-waiting { color: #8a4b00; }
+.tlkp-state-blocked,
+.tlkp-state-failed { color: #b32d2e; }
+.tlkp-state-done,
+.tlkp-state-approved { color: #007017; }

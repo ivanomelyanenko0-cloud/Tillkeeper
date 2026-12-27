@@ -3,7 +3,7 @@
  * Plugin Name:       Tillkeeper – AI Agent Approvals & MCP Security for WooCommerce
  * Plugin URI:        https://cognitolab.net/products/tillkeeper
  * Description:       Keeps AI agents honest in your WooCommerce store: every agent action is logged, and deleting products or finalising orders waits for a person to approve it.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            CognitoLab
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TLKP_VERSION', '1.2.0' );
+define( 'TLKP_VERSION', '1.3.0' );
 define( 'TLKP_PLUGIN_FILE', __FILE__ );
 define( 'TLKP_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TLKP_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -41,6 +41,7 @@ require_once TLKP_PLUGIN_DIR . 'includes/guard.php';
 require_once TLKP_PLUGIN_DIR . 'includes/observe.php';
 require_once TLKP_PLUGIN_DIR . 'includes/ability-category.php';
 require_once TLKP_PLUGIN_DIR . 'includes/abilities/read-customers.php';
+require_once TLKP_PLUGIN_DIR . 'includes/feed.php';
 require_once TLKP_PLUGIN_DIR . 'includes/admin-page.php';
 require_once TLKP_PLUGIN_DIR . 'includes/cli.php';
 

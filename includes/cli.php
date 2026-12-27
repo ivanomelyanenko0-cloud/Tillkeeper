@@ -58,7 +58,7 @@ class TLKP_CLI_Queue {
 			$entries = tlkp_approval_queue_get_pending();
 		}
 		if ( 'pending' !== $status ) {
-			$entries = array_merge( $entries, tlkp_approval_queue_get_resolved( TLKP_APPROVAL_QUEUE_LIMIT ) );
+			$entries = array_merge( $entries, tlkp_approval_queue_get_resolved( tlkp_get_settings()['queue_limit'] ) );
 		}
 
 		if ( 'ids' === $format ) {

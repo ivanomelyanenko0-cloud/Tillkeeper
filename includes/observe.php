@@ -104,10 +104,17 @@ function tlkp_on_ability_executed( $name, $input, $result ) {
 
 	list( $type, $id ) = tlkp_ability_object( $name, $input );
 
-	$outcome = 'ok';
-	$note    = '';
+	// Something just created has no ID in the input, only in the answer.
+	if ( ! $id && '' !== $type && is_array( $result ) && isset( $result[ $type ]['id'] ) && is_scalar( $result[ $type ]['id'] ) ) {
+		$id = absint( $result[ $type ]['id'] );
+	}
+
+	$outcome  = 'ok';
+	$note     = '';
+	$approval = '';
 	if ( is_array( $result ) && isset( $result['tillkeeper']['status'] ) ) {
-		$outcome = (string) $result['tillkeeper']['status'];
+		$outcome  = (string) $result['tillkeeper']['status'];
+		$approval = isset( $result['tillkeeper']['approval_id'] ) ? (string) $result['tillkeeper']['approval_id'] : '';
 		if ( ! empty( $result['tillkeeper']['reasons'] ) && is_array( $result['tillkeeper']['reasons'] ) ) {
 			$note = implode( ' ', array_map( 'strval', $result['tillkeeper']['reasons'] ) );
 		}
@@ -121,6 +128,7 @@ function tlkp_on_ability_executed( $name, $input, $result ) {
 			'object_id'   => $id,
 			'outcome'     => $outcome,
 			'note'        => $note,
+			'approval_id' => $approval,
 		)
 	);
 }

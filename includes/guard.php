@@ -23,6 +23,7 @@
  * - 'tlkp_approval_queued'     a new request started waiting (approval-queue.php).
  * - 'tlkp_describe_input'      summary of a queued request (admin-page.php).
  * - 'tlkp_notify_recipients'   who is emailed about waiting requests (notify.php).
+ * - 'tlkp_activity_logged'     something was added to the activity log (activity-log.php).
  * - 'tillkeeper_ability_risks' declare the risk of other plugins' abilities (risk-registry.php).
  *
  * @package Tillkeeper
@@ -328,6 +329,7 @@ function tlkp_guarded_execute( $ability, array $config, $input ) {
 	$decision = apply_filters( 'tlkp_guard_decision', tlkp_default_decision( $ability, $input ), $ability, $input, $config, $context );
 
 	if ( is_wp_error( $decision ) ) {
+		tlkp_log_refusal( $ability, $input, $decision );
 		return $decision;
 	}
 	if ( is_array( $decision ) && array_key_exists( 'response', $decision ) ) {
@@ -382,7 +384,7 @@ function tlkp_guard_run( $ability, array $config, array $input, array $context )
 	 */
 	$pre = apply_filters( 'tlkp_guard_pre_run', null, $ability, $input, $context );
 	if ( is_wp_error( $pre ) ) {
-		tlkp_guard_log_failure( $ability, $config, $input, $pre, $context );
+		tlkp_log_refusal( $ability, $input, $pre, tlkp_guard_log_fields( $context ) );
 		return $pre;
 	}
 
@@ -398,12 +400,15 @@ function tlkp_guard_run( $ability, array $config, array $input, array $context )
 	if ( 'approval' === $context['via'] ) {
 		// Agent calls are logged by the observer; approvals run outside the Abilities API.
 		tlkp_activity_log_record(
-			array(
-				'ability'     => $ability,
-				'kind'        => 'write',
-				'object_type' => $config['object_type'],
-				'object_id'   => tlkp_input_object_id( $ability, $input ),
-				'outcome'     => 'approved',
+			array_merge(
+				array(
+					'ability'     => $ability,
+					'kind'        => 'write',
+					'object_type' => $config['object_type'],
+					'object_id'   => tlkp_input_object_id( $ability, $input ),
+					'outcome'     => 'approved',
+				),
+				tlkp_guard_log_fields( $context )
 			)
 		);
 	}
@@ -423,6 +428,25 @@ function tlkp_guard_run( $ability, array $config, array $input, array $context )
 }
 
 /**
+ * Ties a log entry to the request it came from, when a person approved one.
+ *
+ * @param array $context Run context.
+ * @return array Log fields.
+ */
+function tlkp_guard_log_fields( array $context ) {
+	if ( empty( $context['approval_id'] ) ) {
+		return array();
+	}
+	return array(
+		'approval_id' => (string) $context['approval_id'],
+		'agent'       => array_merge(
+			array( 'actor' => isset( $context['requested_by'] ) ? (int) $context['requested_by'] : 0 ),
+			isset( $context['connection'] ) && is_array( $context['connection'] ) ? $context['connection'] : array()
+		),
+	);
+}
+
+/**
  * @param string   $ability Ability name.
  * @param array    $config  Guard config.
  * @param array    $input   Input.
@@ -431,13 +455,16 @@ function tlkp_guard_run( $ability, array $config, array $input, array $context )
  */
 function tlkp_guard_log_failure( $ability, array $config, array $input, WP_Error $error, array $context ) {
 	tlkp_activity_log_record(
-		array(
-			'ability'     => $ability,
-			'kind'        => 'write',
-			'object_type' => $config['object_type'],
-			'object_id'   => tlkp_input_object_id( $ability, $input ),
-			'outcome'     => 'error',
-			'note'        => $error->get_error_code(),
+		array_merge(
+			array(
+				'ability'     => $ability,
+				'kind'        => 'write',
+				'object_type' => $config['object_type'],
+				'object_id'   => tlkp_input_object_id( $ability, $input ),
+				'outcome'     => 'error',
+				'note'        => $error->get_error_code(),
+			),
+			tlkp_guard_log_fields( $context )
 		)
 	);
 }

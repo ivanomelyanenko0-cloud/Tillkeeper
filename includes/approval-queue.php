@@ -3,7 +3,9 @@
  * Human-approval queue. A queued action never hands the agent a way to
  * finish it: only a store manager clicking Approve in wp-admin runs it.
  *
- * Non-autoloaded, capped option, same as the activity log.
+ * Non-autoloaded, capped option, same as the activity log. When it is full,
+ * decided requests go first, so an agent that asks a lot can't push a
+ * request out that still waits.
  *
  * @package Tillkeeper
  */
@@ -13,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'TLKP_APPROVAL_QUEUE_OPTION', 'tlkp_approval_queue' );
-define( 'TLKP_APPROVAL_QUEUE_LIMIT', 200 );
+define( 'TLKP_APPROVAL_QUEUE_LIMIT', 200 ); // Default of the setting.
 define( 'TLKP_REASON_MAX_LENGTH', 500 );
 
 /**
@@ -72,9 +74,7 @@ function tlkp_approval_queue_add( $ability, array $input, array $decision, array
 	);
 
 	$queue[] = $entry;
-	if ( count( $queue ) > TLKP_APPROVAL_QUEUE_LIMIT ) {
-		$queue = array_slice( $queue, -1 * TLKP_APPROVAL_QUEUE_LIMIT );
-	}
+	$queue   = tlkp_approval_queue_trim( $queue, tlkp_get_settings()['queue_limit'] );
 	update_option( TLKP_APPROVAL_QUEUE_OPTION, $queue, false );
 
 	tlkp_journal_event( 'requested', $entry['ability'], $entry['object_type'], $entry['object_id'], array( 'approval_id' => $entry['id'] ) );
@@ -88,6 +88,37 @@ function tlkp_approval_queue_add( $ability, array $input, array $decision, array
 	do_action( 'tlkp_approval_queued', $entry );
 
 	return $entry;
+}
+
+/**
+ * @param array $queue Entries, oldest first.
+ * @param int   $limit How many to keep.
+ * @return array
+ */
+function tlkp_approval_queue_trim( array $queue, $limit ) {
+	$excess = count( $queue ) - $limit;
+	foreach ( $queue as $i => $entry ) {
+		if ( $excess <= 0 ) {
+			break;
+		}
+		if ( ! isset( $entry['status'] ) || 'pending' !== $entry['status'] ) {
+			unset( $queue[ $i ] );
+			--$excess;
+		}
+	}
+	return array_slice( array_values( $queue ), -1 * $limit );
+}
+
+/**
+ * @param array $entry Queue entry.
+ * @return array{actor: int, app: string, app_name: string} Who asked, for the activity log.
+ */
+function tlkp_approval_requester( array $entry ) {
+	return array(
+		'actor'    => (int) $entry['actor'],
+		'app'      => isset( $entry['app'] ) ? (string) $entry['app'] : '',
+		'app_name' => isset( $entry['app_name'] ) ? (string) $entry['app_name'] : '',
+	);
 }
 
 /**
@@ -273,6 +304,8 @@ function tlkp_approval_queue_reject( $id, $user_id ) {
 			'object_type' => $entry['object_type'],
 			'object_id'   => $entry['object_id'],
 			'outcome'     => 'rejected',
+			'approval_id' => $entry['id'],
+			'agent'       => tlkp_approval_requester( $entry ),
 		)
 	);
 	return true;
