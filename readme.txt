@@ -14,6 +14,8 @@ AI agent and MCP security for WooCommerce: log every agent action, and approve b
 
 AI agents such as ChatGPT, Claude or your own bots can now work with a WooCommerce store directly, through the WordPress Abilities API and MCP. WooCommerce itself registers abilities that let an agent **delete products** and **change order statuses** - and they run immediately, with no confirmation.
 
+**[Try the live demo](https://founder.cognitolab.net/tillkeeper-demo/index.html)**: a real WooCommerce store in your browser, with a simulator that plays the AI agent. No install needed.
+
 **Tillkeeper** is an AI agent guard for WooCommerce. It sits between the agent and your store:
 
 * **Approval for dangerous actions.** When an agent tries to delete a product or move an order to Completed, Cancelled or Refunded, nothing happens. The request waits on the Tillkeeper page until a store manager clicks Approve or Reject. The agent gets "pending approval" back and has no way to approve it itself - so even a confused or manipulated agent cannot do damage on its own.
@@ -98,9 +100,10 @@ Tillkeeper guards the abilities WooCommerce registers for deleting products and 
 
 == Screenshots ==
 
-1. Requests waiting for approval, with Approve and Reject, and the protection settings.
+1. Requests waiting for approval, with Approve and Reject, and what agents did today in plain words.
 2. Store abilities agents can use and how each one is protected.
 3. The full activity log.
+4. Protection settings: what needs approval, access to customer data, emails and how much to keep.
 
 == Changelog ==
 
